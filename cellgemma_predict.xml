@@ -50,7 +50,13 @@
             <when value="drug">
                 <param name="drug_name" type="text" value="Panobinostat" label="Drug name"/>
                 <param name="smiles" type="text" value="Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1"
-                       label="Drug SMILES"/>
+                       label="Drug SMILES">
+                    <!-- Galaxy's default parameter sanitizer rewrites [ and ] to
+                         __ob__/__cb__, which corrupts SMILES. Disable it here and
+                         constrain the accepted character set instead. -->
+                    <sanitizer sanitize="false"/>
+                    <validator type="regex" message="SMILES contains unsupported characters">^[A-Za-z0-9@+\-\[\]\(\)\\/#=%.*:]+$</validator>
+                </param>
                 <param name="concentration" type="float" value="0.5" min="0" label="Concentration (uM)"/>
             </when>
             <when value="knockdown">

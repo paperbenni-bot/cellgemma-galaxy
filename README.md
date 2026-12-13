@@ -273,6 +273,24 @@ Observations:
 Results are stochastic (temperature 0.7); exact genes/ranks vary between runs.
 Increase `max_new_tokens` for a fuller ranking.
 
+## Galaxy integration gotcha: SMILES sanitization
+
+Galaxy's default text-parameter sanitizer rewrites `[` and `]` to
+`__ob__` / `__cb__` before substituting the value into the tool command. That
+corrupts SMILES such as `Cc1[nH]c2ccccc2c1...` and makes RDKit fail. The
+`smiles` parameter in both `cellgemma_predict.xml` and
+`cellgemma_predict_api.xml` therefore has:
+
+```xml
+<sanitizer sanitize="false"/>
+<validator type="regex" message="SMILES contains unsupported characters">^[A-Za-z0-9@+\-\[\]\(\)\\/#=%.*:]+$</validator>
+```
+
+If you copy or adapt these tools, keep both elements. Disabling the sanitizer
+alone would remove Galaxy's shell-safety layer; the regex keeps the value within
+a conservative SMILES character set, and the command still single-quotes the
+value.
+
 ## Limitations
 
 * **Local-only paths and venv.** Tool XML hardcodes

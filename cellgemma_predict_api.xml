@@ -46,7 +46,11 @@
             <when value="drug">
                 <param name="drug_name" type="text" value="Panobinostat" label="Drug name"/>
                 <param name="smiles" type="text" value="Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1"
-                       label="Drug SMILES"/>
+                       label="Drug SMILES">
+                    <!-- See cellgemma_predict.xml: disable bracket sanitization. -->
+                    <sanitizer sanitize="false"/>
+                    <validator type="regex" message="SMILES contains unsupported characters">^[A-Za-z0-9@+\-\[\]\(\)\\/#=%.*:]+$</validator>
+                </param>
                 <param name="concentration" type="float" value="0.5" min="0" label="Concentration (uM)"/>
             </when>
             <when value="knockdown">
