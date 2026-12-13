@@ -1,0 +1,47 @@
+[project]
+name = "cellgemma-galaxy"
+version = "0.1.0"
+description = "Galaxy tool wrappers for CellGemma two-stage perturbation prediction"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anndata>=0.11",
+    "h5py>=3.11",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+rdkit = ["rdkit>=2025.3"]
+
+[dependency-groups]
+dev = [
+    "rdkit>=2025.3",
+    "ruff>=0.17.0",
+    "ty>=1.4.0",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+extend-exclude = [
+    "test-data",
+    "tests/data",
+]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "RUF", "SIM", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["run_inference"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ty.environment]
+extra-paths = ["typings"]
+python-version = "3.11"
+
+[tool.ty.src]
+exclude = ["test-data", "tests/data"]
