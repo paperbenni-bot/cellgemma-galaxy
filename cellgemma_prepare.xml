@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<tool id="cellgemma_prepare" name="CellGemma: prepare control profile" version="0.1.0" profile="23.0">
+    <description>from one AnnData control cell</description>
+
+    <!--
+      LOCAL-ONLY PROTOTYPE
+      The command pins the CellGemma venv and weights on this machine.  A
+      ToolShed/container-ready version would use Galaxy requirements and a
+      container image instead.  See README.md.
+    -->
+
+    <command detect_errors="exit_code"><![CDATA[
+/home/bioarmbox/models/cellgemma/.venv/bin/python
+    '$__tool_directory__/scripts/prepare_control.py'
+    --input '$input'
+    --dataset '$dataset'
+    --cell-idx '$cell_idx'
+    --gene-column '$gene_column'
+    --output '$control_profile'
+    --model-dir '/home/bioarmbox/models/cellgemma/weights'
+    ]]></command>
+
+    <inputs>
+        <param name="input" type="data" format="h5ad" label="AnnData control file"
+               help="A single-cell .h5ad file. The selected cell is used as the unperturbed control."/>
+        <param name="dataset" type="select" label="CellGemma dataset / ExpressionDecoder">
+            <option value="tahoe" selected="true">tahoe (A549)</option>
+            <option value="k562">k562 (K562)</option>
+        </param>
+        <param name="cell_idx" type="integer" value="0" min="0" label="Cell index (0-based)"
+               help="Row index into AnnData.obs / .X."/>
+        <param name="gene_column" type="text" value="index" label="Gene-symbol column"
+               help="Use 'index' for AnnData.var_names, or the name of a column in AnnData.var (for example 'gene_symbols')."/>
+    </inputs>
+
+    <outputs>
+        <data name="control_profile" format="json" label="CellGemma control profile (${dataset})"/>
+    </outputs>
+
+    <tests>
+        <test>
+            <param name="input" value="tahoe_cell0.h5ad" ftype="h5ad"/>
+            <param name="dataset" value="tahoe"/>
+            <param name="cell_idx" value="0"/>
+            <param name="gene_column" value="index"/>
+            <output name="control_profile" ftype="json">
+                <assert_contents>
+                    <has_text text='"dataset": "tahoe"'/>
+                    <has_text text='"cell_idx": 0'/>
+                    <has_text text='"n_genes": 19720'/>
+                    <has_text text='"n_missing_decoder_genes": 0'/>
+                    <has_text text='"gene_names"'/>
+                    <has_text text='"expression"'/>
+                </assert_contents>
+            </output>
+        </test>
+    </tests>
+
+    <help><![CDATA[
+**CellGemma: prepare control profile**
+
+Converts one cell from an AnnData ``.h5ad`` file into the JSON control profile
+consumed by **CellGemma: predict perturbation**.
+
+Required input
+--------------
+* ``.h5ad`` with a cells x genes expression matrix in ``.X``.
+* Expression values should be the same kind of normalised, non-negative values
+  used by CellGemma's bundled control samples (for example log-normalised
+  expression). Raw integer counts are not converted by this tool.
+* ``cell_idx`` is 0-based.
+
+Gene symbols and decoder matching
+---------------------------------
+Genes are upper-cased and matched against the selected ExpressionDecoder's
+``mean_delta_global.json`` gene list. A column name of ``index`` means
+``AnnData.var_names``; any other value is read from ``AnnData.var``. The output
+expression vector is reindexed into decoder order. Missing decoder genes get
+expression 0, and the tool fails if less than 80% of decoder genes are found.
+The output JSON records matched/missing/extra genes so the mapping is auditable.
+
+Local-only prototype: this wrapper uses the CellGemma virtualenv and weights at
+fixed paths on the host. See the repository README for installation and
+limitations.
+    ]]></help>
+</tool>

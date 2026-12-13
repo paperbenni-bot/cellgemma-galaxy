@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<tool id="cellgemma_predict_api" name="CellGemma: predict via API" version="0.1.0" profile="23.0">
+    <description>smoke test through the local Stage-2 /predict API</description>
+
+    <!--
+      LOCAL-ONLY PROTOTYPE / SMOKE TEST
+      This tool calls the existing FastAPI service on :8091, which uses its
+      bundled controls_sample.json rather than an AnnData-derived profile.
+      Use cellgemma_predict for the real AnnData -> inference pipeline.
+    -->
+
+    <command detect_errors="exit_code"><![CDATA[
+/home/bioarmbox/models/cellgemma/.venv/bin/python
+    '$__tool_directory__/scripts/predict_api.py'
+    --dataset '$dataset'
+    --cell-idx '$cell_idx'
+    --kind '$perturbation.kind'
+#if $perturbation.kind == 'drug':
+    --drug-name '$perturbation.drug_name'
+    --smiles '$perturbation.smiles'
+    --concentration '$perturbation.concentration'
+#else:
+    --target-gene '$perturbation.target_gene'
+#end if
+    --max-new-tokens '$max_new_tokens'
+    --temperature '$temperature'
+    --top-n '$top_n'
+    --result-json '$result_json'
+    --top-genes-tsv '$top_genes_tsv'
+    --response-txt '$response_txt'
+    --api-url 'http://127.0.0.1:8091/predict'
+    ]]></command>
+
+    <inputs>
+        <param name="dataset" type="select" label="CellGemma dataset / ExpressionDecoder">
+            <option value="tahoe" selected="true">tahoe (A549)</option>
+            <option value="k562">k562 (K562)</option>
+        </param>
+        <param name="cell_idx" type="integer" value="0" min="0" label="Bundled control cell index (0-based)"
+               help="Index into controls_sample.json for the selected dataset."/>
+        <conditional name="perturbation">
+            <param name="kind" type="select" label="Perturbation kind">
+                <option value="drug" selected="true">Drug</option>
+                <option value="knockdown">Gene knockdown</option>
+            </param>
+            <when value="drug">
+                <param name="drug_name" type="text" value="Panobinostat" label="Drug name"/>
+                <param name="smiles" type="text" value="Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1"
+                       label="Drug SMILES"/>
+                <param name="concentration" type="float" value="0.5" min="0" label="Concentration (uM)"/>
+            </when>
+            <when value="knockdown">
+                <param name="target_gene" type="text" value="MYC" label="Target gene"/>
+            </when>
+        </conditional>
+        <param name="max_new_tokens" type="integer" value="512" min="1" max="8192"
+               label="Maximum new tokens (Stage 1)"/>
+        <param name="temperature" type="float" value="0.7" min="0" max="2"
+               label="Sampling temperature"/>
+        <param name="top_n" type="integer" value="25" min="1" max="100"
+               label="Number of top up/down genes to report"/>
+    </inputs>
+
+    <outputs>
+        <data name="result_json" format="json" label="CellGemma API result (${dataset})"/>
+        <data name="top_genes_tsv" format="tsv" label="CellGemma API top genes (${dataset})"/>
+        <data name="response_txt" format="txt" label="CellGemma API raw response (${dataset})"/>
+    </outputs>
+
+    <help><![CDATA[
+**CellGemma: predict via API (smoke test)**
+
+Calls the local Stage-2 API at ``http://127.0.0.1:8091/predict`` and writes the
+same three output types as *CellGemma: predict perturbation*.
+
+This tool is only a serving-stack smoke test: the API uses the bundled
+``controls_sample.json`` control cells, so it does **not** consume an arbitrary
+AnnData file. Use **CellGemma: prepare control profile** followed by
+**CellGemma: predict perturbation** for the real AnnData-driven pipeline.
+
+The model server is single-slot. Do not launch concurrent predictions.
+    ]]></help>
+</tool>

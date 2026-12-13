@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  CellGemma Galaxy toolbox section (local prototype).
+
+  Merge this <section> into the <toolbox> element of the Galaxy
+  config/tool_conf.xml used by this host, then restart/reload Galaxy.
+  Absolute tool paths are used deliberately because this is a local-only
+  prototype; see ../README.md.
+-->
+<toolbox>
+    <section id="cellgemma" name="CellGemma">
+        <tool file="/home/bioarmbox/stuff/cellgemma-galaxy/cellgemma_prepare.xml"/>
+        <tool file="/home/bioarmbox/stuff/cellgemma-galaxy/cellgemma_predict.xml"/>
+        <tool file="/home/bioarmbox/stuff/cellgemma-galaxy/cellgemma_predict_api.xml"/>
+    </section>
+</toolbox>
