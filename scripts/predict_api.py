@@ -15,12 +15,13 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import NoReturn
 
 SCHEMA_VERSION = "cellgemma-prediction-api/1"
 DEFAULT_API_URL = "http://127.0.0.1:8091/predict"
 
 
-def fail(message: str) -> "None":
+def fail(message: str) -> NoReturn:
     raise SystemExit(f"cellgemma_predict_api: {message}")
 
 
@@ -53,12 +54,12 @@ def call_api(url: str, payload: dict, timeout: float) -> tuple[dict, float]:
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:3000]
         fail(f"CellGemma API returned HTTP {exc.code}: {detail}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(f"CellGemma API request to {url} failed: {exc}")
     wall = time.time() - started
     try:
         return json.loads(body), wall
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(
             f"CellGemma API returned non-JSON ({exc}): "
             f"{body.decode('utf-8', errors='replace')[:1000]}"

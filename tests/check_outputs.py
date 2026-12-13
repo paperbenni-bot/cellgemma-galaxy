@@ -7,11 +7,12 @@ import csv
 import json
 import math
 from pathlib import Path
+from typing import NoReturn
 
 import numpy as np
 
 
-def fail(message: str) -> "None":
+def fail(message: str) -> NoReturn:
     raise SystemExit(f"check_outputs: {message}")
 
 
@@ -100,7 +101,10 @@ def check_prediction(args) -> None:
                 fail(f"{key} rank mismatch at position {rank}: {item}")
             if not math.isfinite(item["log_fold_change"]):
                 fail(f"{key} has non-finite log fold change: {item}")
-    if result["top_up"][0]["log_fold_change"] < result["top_down"][0]["log_fold_change"]:
+    if (
+        result["top_up"][0]["log_fold_change"]
+        < result["top_down"][0]["log_fold_change"]
+    ):
         fail("top_up is not above top_down")
 
     response = args.response.read_text()
@@ -120,17 +124,20 @@ def check_prediction(args) -> None:
         block = [row for row in rows if row["direction"] == direction]
         if len(block) != len(result[key]):
             fail(f"TSV {direction} block length mismatch")
-        for index, (row, item) in enumerate(zip(block, result[key]), start=1):
+        for index, (row, item) in enumerate(
+            zip(block, result[key], strict=True), start=1
+        ):
             if row["gene"] != item["gene"]:
                 fail(f"TSV {direction} gene mismatch at {index}")
             if int(row["rank"]) != index:
                 fail(f"TSV {direction} rank mismatch at {index}")
             if abs(float(row["log_fold_change"]) - item["log_fold_change"]) > 1e-4:
                 fail(f"TSV {direction} LFC mismatch at {index}")
-        if direction == "up":
-            if any(float(row["log_fold_change"]) < float(rows[-1]["log_fold_change"])
-                   for row in block):
-                fail("up block is not sorted above down block")
+        if direction == "up" and any(
+            float(row["log_fold_change"]) < float(rows[-1]["log_fold_change"])
+            for row in block
+        ):
+            fail("up block is not sorted above down block")
     stats = result["parse_stats"]
     if stats["raw_gene_tokens"] < stats["unique_gene_tokens"]:
         fail("raw gene tokens smaller than unique tokens")

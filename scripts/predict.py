@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import NoReturn
 
 import numpy as np
 
@@ -31,11 +32,11 @@ DEFAULT_MODEL = "cellgemma/cellgemma-e4b"
 DEFAULT_API_KEY = "local"
 
 
-def fail(message: str) -> "None":
+def fail(message: str) -> NoReturn:
     raise SystemExit(f"cellgemma_predict: {message}")
 
 
-def clean_gene(value) -> str:
+def clean_gene(value: object) -> str:
     if isinstance(value, bytes):
         value = value.decode("utf-8", errors="replace")
     return str(value).strip().upper()
@@ -51,7 +52,7 @@ def load_run_inference(code_dir: Path, model_dir: Path):
     sys.path.insert(0, str(code_dir))
     try:
         import run_inference as ri
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(f"could not import run_inference from {code_dir}: {exc}")
     ri.MODEL_DIR = model_dir
     return ri
@@ -61,7 +62,7 @@ def load_profile(path: Path) -> dict:
     try:
         with path.open(encoding="utf-8") as handle:
             profile = json.load(handle)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(f"could not read control profile {path}: {exc}")
     for key in ("dataset", "cell_idx", "gene_names", "expression"):
         if key not in profile:
@@ -183,12 +184,12 @@ def call_bifrost(gateway: str, api_key: str, model: str, prompt: str,
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:3000]
         fail(f"Bifrost/llama.cpp returned HTTP {exc.code}: {detail}")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(f"Bifrost/llama.cpp request to {gateway} failed: {exc}")
     wall = time.time() - started
     try:
         result = json.loads(payload)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(
             f"Bifrost returned non-JSON response ({exc}): "
             f"{payload.decode('utf-8', errors='replace')[:1000]}"
@@ -294,7 +295,9 @@ def main() -> None:
     # Reindex the profile to the decoder's canonical gene order.  The prepare
     # tool already does this, but accepting any order makes the tool easier to
     # use with hand-written profiles.
-    profile_map = dict(zip(profile["genes"], profile["expression"]))
+    profile_map = dict(
+        zip(profile["genes"], profile["expression"], strict=True)
+    )
     missing = [gene for gene in decoder_genes if gene not in profile_map]
     if missing:
         fail(
@@ -328,14 +331,14 @@ def main() -> None:
     )
     try:
         text = bifrost_result["choices"][0]["text"]
-    except (KeyError, IndexError, TypeError) as exc:  # noqa: BLE001
+    except (KeyError, IndexError, TypeError):
         fail(f"unexpected Bifrost response shape: {json.dumps(bifrost_result)[:2000]}")
     if not isinstance(text, str):
         fail(f"Bifrost completion text is not a string: {text!r}")
     usage = bifrost_result.get("usage") or {}
     completion_tokens = usage.get("completion_tokens")
 
-    predicted_expr, lfc, up, down = ri.reconstruct_expression(
+    _predicted_expr, lfc, up, down = ri.reconstruct_expression(
         text, decoder_genes, ctrl_expr, baseline, decoder
     )
     up_top, down_top = ri.top_changes(

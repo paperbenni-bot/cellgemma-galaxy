@@ -9,22 +9,29 @@ gene order (from ``mean_delta_global.json``), which is also the order used by
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING, NoReturn
 
 import numpy as np
+import scipy.sparse as sp
+from numpy.typing import NDArray
+
+if TYPE_CHECKING:
+    from anndata import AnnData
 
 SCHEMA_VERSION = "cellgemma-control-profile/1"
 DEFAULT_MODEL_DIR = "/home/bioarmbox/models/cellgemma/weights"
 
 
-def fail(message: str) -> "None":
+def fail(message: str) -> NoReturn:
     raise SystemExit(f"cellgemma_prepare: {message}")
 
 
-def clean_gene(value) -> str:
+def clean_gene(value: object) -> str:
     """Normalise one gene symbol; empty/NaN values become an empty string."""
     if isinstance(value, bytes):
         value = value.decode("utf-8", errors="replace")
@@ -50,26 +57,30 @@ def load_decoder_genes(model_dir: Path, dataset: str) -> list[str]:
     if not genes or any(not gene for gene in genes):
         fail(f"decoder gene list in {path} contains empty symbols")
     if len(set(genes)) != len(genes):
-        fail(f"decoder gene list in {path} contains duplicate symbols after uppercasing")
+        fail(
+            f"decoder gene list in {path} contains duplicate symbols "
+            "after uppercasing"
+        )
     return genes
 
 
-def read_adata(path: Path):
+def read_adata(path: Path) -> AnnData:
     try:
         import anndata as ad
     except ImportError:
         fail(
             "the 'anndata' package is missing from the Python environment. "
-            "Install it in the CellGemma venv, e.g. "
-            "'uv pip install --python /home/bioarmbox/models/cellgemma/.venv/bin/python anndata h5py'"
+            "Install it in the CellGemma venv, e.g. 'uv pip install "
+            "--python /home/bioarmbox/models/cellgemma/.venv/bin/python "
+            "anndata h5py'"
         )
     try:
         return ad.read_h5ad(path)
-    except Exception as exc:  # noqa: BLE001 - report a usable error to Galaxy
+    except Exception as exc:
         fail(f"could not read AnnData file {path}: {exc}")
 
 
-def expression_row(adata, cell_idx: int) -> np.ndarray:
+def expression_row(adata: AnnData, cell_idx: int) -> NDArray[np.float64]:
     if adata.X is None:
         fail("AnnData object has no .X matrix (only layers/raw are not supported)")
     if adata.n_obs == 0 or adata.n_vars == 0:
@@ -81,12 +92,10 @@ def expression_row(adata, cell_idx: int) -> np.ndarray:
         )
     try:
         row = adata.X[cell_idx]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         fail(f"could not read row {cell_idx} from AnnData .X: {exc}")
-    if hasattr(row, "toarray"):
-        row = row.toarray()
-    elif hasattr(row, "todense"):
-        row = row.todense()
+    if sp.issparse(row):
+        row = sp.csr_matrix(row).toarray()
     values = np.asarray(row, dtype=np.float64).ravel()
     if values.size != adata.n_vars:
         fail(
@@ -98,7 +107,7 @@ def expression_row(adata, cell_idx: int) -> np.ndarray:
     return values
 
 
-def gene_symbols(adata, gene_column: str) -> tuple[list[str], int]:
+def gene_symbols(adata: AnnData, gene_column: str) -> tuple[list[str], int]:
     """Return upper-case gene symbols from var_names or a var column."""
     import pandas as pd  # anndata already depends on pandas
 
@@ -190,7 +199,7 @@ def main() -> None:
     # pragmatic choice; the generated profiles report all duplicates.
     aggregated: dict[str, float] = {}
     duplicates: set[str] = set()
-    for gene, value in zip(input_genes, values):
+    for gene, value in zip(input_genes, values, strict=True):
         if not gene:
             continue
         if gene in aggregated:
@@ -199,7 +208,9 @@ def main() -> None:
         else:
             aggregated[gene] = float(value)
 
-    expression = np.zeros(len(decoder_genes), dtype=np.float64)
+    expression: NDArray[np.float64] = np.zeros(
+        len(decoder_genes), dtype=np.float64
+    )
     for index, gene in enumerate(decoder_genes):
         expression[index] = aggregated.get(gene, 0.0)
 
@@ -225,11 +236,9 @@ def main() -> None:
         )
         expression = np.maximum(expression, 0.0)
 
-    cell_id = None
-    try:
+    cell_id: str | None = None
+    with contextlib.suppress(Exception):
         cell_id = str(adata.obs_names[args.cell_idx])
-    except Exception:  # noqa: BLE001 - cell IDs are informative only
-        pass
 
     result = {
         "schema_version": SCHEMA_VERSION,
@@ -262,9 +271,9 @@ def main() -> None:
             "n_negative_values_clipped": n_negative,
         },
         "expression_stats": {
-            "min": round(float(expression.min()), 6),
-            "max": round(float(expression.max()), 6),
-            "mean": round(float(expression.mean()), 6),
+            "min": round(float(np.min(expression)), 6),
+            "max": round(float(np.max(expression)), 6),
+            "mean": round(float(np.mean(expression)), 6),
             "n_nonzero": int(np.count_nonzero(expression)),
         },
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
