@@ -1,7 +1,9 @@
 # CellGemma Galaxy tools
 
-Local-only Galaxy integration for
-[CellGemma](https://gemma.ai/models/cellgemma/) on this Orin host.
+Galaxy 26.1 tool wrappers for
+[CellGemma](https://gemma.ai/models/cellgemma/) on this Orin host. The
+prototype is installed in a local Galaxy instance and has been validated on two
+real histories: a drug response and a clean MYC knockdown.
 
 The suite turns a **control cell from an AnnData `.h5ad` file plus a
 perturbation** into **ranked predicted genes** using the full CellGemma
@@ -27,7 +29,11 @@ ExpressionDecoder (PyTorch, Stage 2)
 
 This is a **working local prototype**, not a ToolShed-ready package. It pins
 host paths, uses the shared CellGemma virtualenv, and calls a live single-slot
-model service. See [Limitations](#limitations) and [Next steps](#next-steps).
+model service. Local Galaxy integration and a history-level end-to-end test are
+done; see [Galaxy end-to-end validation](#galaxy-end-to-end-validation).
+Containerisation, a Data Manager, broader decoder coverage, mock tests and the
+Pulsar/public-Galaxy phase remain. See [Limitations](#limitations) and
+[Next steps](#next-steps).
 
 ## Repository layout
 
@@ -39,6 +45,8 @@ scripts/prepare_control.py     prepare implementation
 scripts/predict.py             predict implementation (uses run_inference.py)
 scripts/predict_api.py         /predict API client implementation
 galaxy/tool_conf_snippet.xml   section to merge into Galaxy tool_conf.xml
+workflows/cellgemma_anndata_drug.ga
+                               Galaxy workflow: input -> prepare -> predict
 tests/data/tahoe_cell0.h5ad    dense 1 x 19,720 AnnData fixture (A549 cell 0)
 tests/data/k562_cell0.h5ad     sparse 1 x 18,238 AnnData fixture (K562 cell 0)
 test-data/                     copies used by Galaxy's tool-test resolver
@@ -132,10 +140,14 @@ CELLGEMMA_TEST_API=1 ./tests/run_standalone_tests.sh
 
 ## Galaxy integration
 
-The tools are **not** installed into Galaxy by this repository; another agent
-owns the Galaxy checkout at `/home/bioarmbox/stuff/galaxy`. To add them, merge
-the section from `galaxy/tool_conf_snippet.xml` into the `<toolbox>` element of
-that Galaxy's `config/tool_conf.xml` (or an included tool config):
+The tools are installed and working in the local **Galaxy 26.1** instance at
+`http://127.0.0.1:8082` for validation. They are not distributed through the
+Galaxy ToolShed. The Galaxy checkout itself is owned by another agent; this
+repository supplies the XML wrappers, scripts, toolbox snippet and exported
+workflow.
+
+`galaxy/tool_conf_snippet.xml` is the section that was merged into the local
+Galaxy `config/tool_conf.xml` (or an included tool config):
 
 ```xml
 <section id="cellgemma" name="CellGemma">
@@ -147,10 +159,10 @@ that Galaxy's `config/tool_conf.xml` (or an included tool config):
 
 The three XML files parse with Galaxy 26.1's tool parser/linter with zero errors
 (only expected warnings about missing citations and, for `predict`, no live
-Galaxy `<test>`). The local Galaxy instance is owned by another agent; these
-tools were not inserted into its `tool_conf.xml` by this repository.
+Galaxy `<test>`).
 
-Then restart/reload Galaxy according to the local setup. Requirements:
+After merging the section, restart/reload Galaxy according to the local setup.
+Requirements:
 
 * Galaxy must recognise the `h5ad` datatype (it ships with an `Anndata`
   datatype in recent Galaxy releases). Upload `tahoe_cell0.h5ad` and confirm
@@ -163,12 +175,58 @@ Then restart/reload Galaxy according to the local setup. Requirements:
 * `cellgemma_predict` has no automated Galaxy `<test>` because it would hit the
   live single-slot model service. Use the standalone test script instead.
 
+### Importing the workflow
+
+`workflows/cellgemma_anndata_drug.ga` is a three-step workflow exported from the
+local instance:
+
+1. **Input Dataset** - upload any compatible `.h5ad`.
+2. **CellGemma: prepare control profile** - `tahoe`, cell 0, `index` gene
+   column.
+3. **CellGemma: predict perturbation** - Panobinostat 0.5 uM, SMILES filled
+   in, 128 tokens, top 25.
+
+Import it through **Workflow > Import** in Galaxy, then adjust the cell index
+or perturbation in the tool form. The exported step state contains local
+`chromInfo` paths from this Galaxy installation; Galaxy rewrites or ignores
+those on a different server. The workflow covers the drug case; for a
+knockdown, switch the `perturbation` conditional to **Gene knockdown** and set
+the target gene.
+
 A typical Galaxy history:
 
 1. Upload `tests/data/tahoe_cell0.h5ad` (or any compatible `.h5ad`).
 2. Run **CellGemma: prepare control profile**.
 3. Run **CellGemma: predict perturbation** on the resulting JSON.
 4. Inspect/download `result.json`, `top_genes.tsv`, and `response.txt`.
+
+## Galaxy end-to-end validation
+
+Two real histories were completed in the local Galaxy 26.1 instance on
+2026-12-14. Both used the Galaxy tool forms and Galaxy's local job runner; no
+standalone wrapper calls were involved. Settings were `max_new_tokens=128`,
+temperature 0.7, top-p 0.95, top-k 64, `top_n=25`.
+
+| Dataset | Perturbation | Tokens | Wall | Tok/s | Parsed up/down | Top up (first 3) | Top down (first 3) |
+| - | - | -: | -: | -: | -: | - | - |
+| tahoe (A549) | Panobinostat 0.5 uM (drug) | 128 | 8.60 s | 14.875 | 32 / 32 | HSP90AA1, MYH9, CALR | FNDC3B, SERPINE1, MT-CO3 |
+| k562 | MYC knockdown | 128 | 8.86 s | 14.445 | 32 / 32 | BTG1, TXNIP, DDIT3 | PTMA, HSPE1, NOLC1 |
+
+Notes:
+
+* Drug history: `CellGemma — Galaxy end-to-end test`, history ID
+  `0a248a1f62a0cc04`. Top changes included HSP90AA1 +0.1851, MYH9 +0.1780,
+  CALR +0.1561, FNDC3B -0.2251, SERPINE1 -0.2182 and MT-CO3 -0.2026.
+* MYC knockdown history: `CellGemma — Galaxy MYC knockdown (clean)`, history
+  ID `3f5830403180d620`, predict job `c9468fdb6dc5c5f1`. The job command line
+  confirmed `--kind 'knockdown' --target-gene 'MYC'`. It used 4,484 prompt
+  tokens (4,483 cached) and produced 32 up / 32 down with no duplicate,
+  conflicting or unknown gene tokens. Top changes: BTG1 +0.2928, TXNIP +0.2441,
+  DDIT3 +0.2071 up; PTMA -0.2598, HSPE1 -0.2364, NOLC1 -0.2270 down.
+* Values are taken from the `result.json` and `top_genes.tsv` written by those
+  histories. Results are stochastic at temperature 0.7; reruns will vary.
+* Both runs completed Stage 2 with the dataset-specific ExpressionDecoder and
+  wrote all three outputs (`result.json`, `top_genes.tsv`, `response.txt`).
 
 ## Tool details
 
@@ -273,7 +331,9 @@ Observations:
 Results are stochastic (temperature 0.7); exact genes/ranks vary between runs.
 Increase `max_new_tokens` for a fuller ranking.
 
-## Galaxy integration gotcha: SMILES sanitization
+## Galaxy integration gotchas
+
+### SMILES sanitization
 
 Galaxy's default text-parameter sanitizer rewrites `[` and `]` to
 `__ob__` / `__cb__` before substituting the value into the tool command. That
@@ -291,11 +351,31 @@ alone would remove Galaxy's shell-safety layer; the regex keeps the value within
 a conservative SMILES character set, and the command still single-quotes the
 value.
 
+### Conditional input encoding in the legacy tool API
+
+When calling `cellgemma_predict` through Galaxy's legacy tool API instead of the
+UI, conditional parameters must use Galaxy's flattened key names:
+
+```json
+{
+  "perturbation|kind": "knockdown",
+  "perturbation|target_gene": "MYC"
+}
+```
+
+The drug branch uses `perturbation|drug_name`, `perturbation|smiles` and
+`perturbation|concentration`. Sending a nested object such as
+`{"perturbation": {"kind": "knockdown", "target_gene": "MYC"}}` does not raise
+an error; Galaxy falls back to the default `drug` branch and silently ignores
+the knockdown values. This is a test-harness/API-encoding gotcha, not a model
+bug. The Galaxy UI and exported workflows encode the conditional correctly.
+
 ## Limitations
 
 * **Local-only paths and venv.** Tool XML hardcodes
   `/home/bioarmbox/models/cellgemma/...`; there are no containers or Galaxy
-  requirements. Moving this to another host requires editing the XML/wrappers.
+  requirements. The wrappers are installed and validated in the local Galaxy
+  26.1 instance, but moving to another host requires editing the XML/wrappers.
 * **No queueing.** llama.cpp/Bifrost is single-slot. Galaxy can submit
   concurrent jobs; they will serialise at the server but should not be run in
   parallel deliberately.
@@ -304,6 +384,9 @@ value.
   `controls_sample.json`.
 * **Only tahoe and k562** are exposed in Galaxy, although 13 decoders exist.
   The standalone scripts also accept only these two.
+* **No Data Manager yet.** Model weights, ExpressionDecoders, control profiles
+  and knowledge-graph data are pre-provisioned on this host instead of being
+  managed through Galaxy data tables or a Data Manager.
 * **Gene matching is symbol-based** (uppercase). Ensembl-ID-only AnnData files
   will fail the 80% match check; a symbol-mapping tool/table is future work.
   Duplicate symbols are summed; missing decoder genes become zero.
@@ -317,26 +400,38 @@ value.
   llama.cpp/Bifrost chat-template handling must be mirrored here and in
   `api_server.py`.
 * **Galaxy tool test coverage.** Only `cellgemma_prepare` has an XML `<test>`;
-  `predict` requires the live service. The standalone script covers the
-  wrappers, JSON/TSV consistency, and negative paths.
+  `predict` still requires the live service. The standalone script covers the
+  wrappers, JSON/TSV consistency and negative paths, but there is no mock
+  Bifrost or recorded-response Galaxy test yet.
+* **Pulsar/public Galaxy are not part of this prototype.** Everything runs on
+  the local Galaxy instance with the local job runner.
 
 ## Next steps
 
-1. Package the wrappers as a Bioconda/ToolShed tool with a container that
-   includes anndata, torch, safetensors, numpy, and (optionally) RDKit; replace
-   absolute paths with Galaxy requirements/`$__tool_directory__` and env vars.
-2. Add a Galaxy data manager or small mapping table for gene-symbol synonyms
-   and Ensembl IDs, instead of failing below 80%.
-3. Add optional outputs for full predicted expression/LFC vectors (HDF5,
-   `.tsv`, or compressed JSON) and a plotting/volcano tool.
-4. Add a Galaxy test with a mock Bifrost server (or recorded Stage-1 response)
-   so `cellgemma_predict` can be tested in CI without the GPU service.
-5. Expose all 13 decoders and a normalisation/preprocessing tool for raw
-   counts, with explicit metadata about the expected expression scale.
-6. Add retry/timeout/queue handling around Bifrost and record server/model
+Local Galaxy integration and the history-level end-to-end test are done. The
+remaining work is:
+
+1. **Containerisation and packaging.** Package the wrappers as a
+   Bioconda/ToolShed tool with a container that includes anndata, torch,
+   safetensors, numpy and (optionally) RDKit; replace absolute paths with
+   Galaxy requirements/`$__tool_directory__` and environment variables.
+2. **Galaxy Data Manager.** Manage model weights, ExpressionDecoders, control
+   profiles, knowledge-graph data and versioned reference assets instead of
+   host paths, and add a symbol-synonym/Ensembl mapping table.
+3. **All decoders.** Expose all 13 dataset decoders plus a
+   normalisation/preprocessing tool for raw counts, with explicit metadata about
+   the expected expression scale.
+4. **Mock tests.** Add a Galaxy `<test>` with a mock Bifrost server or recorded
+   Stage-1 response so `cellgemma_predict` can run in CI without the GPU
+   service, and cover the flattened conditional input encoding.
+5. **Pulsar/public Galaxy.** Move from the local runner to the public-Galaxy
+   phase: Pulsar in message-queue mode, containerised execution, GPU
+   destination routing, resource declarations, and the necessary university and
+   operator approvals.
+6. Add optional outputs for full predicted expression/LFC vectors (HDF5, TSV or
+   compressed JSON), a knockdown workflow export, and a plotting/volcano tool.
+7. Add retry/timeout/queue handling around Bifrost and record server/model
    provenance (llama.cpp version, model hash) in `result.json`.
-7. Wire the tools into the local Galaxy instance and run a history-level
-   end-to-end test (upload -> prepare -> predict -> inspect outputs).
 
 ## License / provenance
 

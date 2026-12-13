@@ -1,0 +1,115 @@
+{
+  "a_galaxy_workflow": "true",
+  "annotation": "",
+  "comments": [],
+  "format-version": "0.1",
+  "name": "CellGemma \u2014 AnnData drug response",
+  "steps": {
+    "0": {
+      "annotation": "",
+      "content_id": null,
+      "errors": null,
+      "id": 0,
+      "input_connections": {},
+      "inputs": [
+        {
+          "description": "",
+          "name": "Input Dataset"
+        }
+      ],
+      "label": "Input Dataset",
+      "name": "Input dataset",
+      "outputs": [],
+      "position": {
+        "left": 10,
+        "top": 10
+      },
+      "tool_id": null,
+      "tool_state": "{\"optional\": false, \"tag\": null}",
+      "tool_version": null,
+      "type": "data_input",
+      "uuid": "ae66665b-f4bf-41ec-ad21-f5497e65c985",
+      "when": null,
+      "workflow_outputs": []
+    },
+    "1": {
+      "annotation": "",
+      "content_id": "cellgemma_prepare",
+      "errors": null,
+      "id": 1,
+      "input_connections": {
+        "input": {
+          "id": 0,
+          "output_name": "output"
+        }
+      },
+      "inputs": [],
+      "label": null,
+      "name": "CellGemma: prepare control profile",
+      "outputs": [
+        {
+          "name": "control_profile",
+          "type": "json"
+        }
+      ],
+      "position": {
+        "left": 230,
+        "top": 10
+      },
+      "post_job_actions": {},
+      "tool_id": "cellgemma_prepare",
+      "tool_state": "{\"__input_ext\": \"input\", \"cell_idx\": \"0\", \"chromInfo\": \"/home/bioarmbox/stuff/galaxy/tool-data/shared/ucsc/chrom/?.len\", \"dataset\": \"tahoe\", \"gene_column\": \"index\", \"input\": null, \"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+      "tool_uuid": null,
+      "tool_version": "0.1.0",
+      "type": "tool",
+      "uuid": "d288770d-0411-40ba-9a5c-089883b02134",
+      "when": null,
+      "workflow_outputs": []
+    },
+    "2": {
+      "annotation": "",
+      "content_id": "cellgemma_predict",
+      "errors": null,
+      "id": 2,
+      "input_connections": {
+        "control_profile": {
+          "id": 1,
+          "output_name": "control_profile"
+        }
+      },
+      "inputs": [],
+      "label": null,
+      "name": "CellGemma: predict perturbation",
+      "outputs": [
+        {
+          "name": "result_json",
+          "type": "json"
+        },
+        {
+          "name": "top_genes_tsv",
+          "type": "tsv"
+        },
+        {
+          "name": "response_txt",
+          "type": "txt"
+        }
+      ],
+      "position": {
+        "left": 450,
+        "top": 10
+      },
+      "post_job_actions": {},
+      "tool_id": "cellgemma_predict",
+      "tool_state": "{\"__input_ext\": \"input\", \"chromInfo\": \"/home/bioarmbox/stuff/galaxy/tool-data/shared/ucsc/chrom/?.len\", \"control_profile\": null, \"dataset\": \"tahoe\", \"max_new_tokens\": \"128\", \"perturbation\": {\"kind\": \"drug\", \"__current_case__\": 0, \"drug_name\": \"Panobinostat\", \"smiles\": \"Cc1[nH]c2ccccc2c1CCNCc1ccc(/C=C/C(=O)NO)cc1\", \"concentration\": \"0.5\"}, \"temperature\": \"0.7\", \"top_n\": \"25\", \"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+      "tool_uuid": null,
+      "tool_version": "0.1.0",
+      "type": "tool",
+      "uuid": "43a7a7c0-f889-49c0-90d2-8628f84e4e0c",
+      "when": null,
+      "workflow_outputs": []
+    }
+  },
+  "tags": [],
+  "uuid": "7b08d7bf-b6d0-40ef-8e7b-b0335609bf7c",
+  "version": 0
+}
