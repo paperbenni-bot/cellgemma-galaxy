@@ -203,8 +203,9 @@ A typical Galaxy history:
 ## Galaxy end-to-end validation
 
 Two real histories were completed in the local Galaxy 26.1 instance on
-2026-12-14. Both used the Galaxy tool forms and Galaxy's local job runner; no
-standalone wrapper calls were involved. Settings were `max_new_tokens=128`,
+2026-12-14. Both were submitted through Galaxy's tool API into normal histories
+and used Galaxy's local job runner; no standalone wrapper calls were involved.
+Settings were `max_new_tokens=128`,
 temperature 0.7, top-p 0.95, top-k 64, `top_n=25`.
 
 | Dataset | Perturbation | Tokens | Wall | Tok/s | Parsed up/down | Top up (first 3) | Top down (first 3) |
