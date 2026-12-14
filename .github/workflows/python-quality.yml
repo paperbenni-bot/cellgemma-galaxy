@@ -18,7 +18,9 @@ jobs:
           enable-cache: true
       - name: Install Python and dependencies
         run: uv sync --frozen
-      - name: Ruff
+      - name: Ruff lint
         run: uv run ruff check
+      - name: Ruff format
+        run: uv run ruff format --check
       - name: ty
         run: uv run ty check

@@ -7,10 +7,12 @@ Before committing **any** Python change, run and fix:
 ```bash
 uv sync
 uv run ruff check
+uv run ruff format --check
 uv run ty check
 ```
 
-Both `ruff check` and `ty check` must pass with no errors. Do not bypass
+Or run `just check`, which wraps the same sequence. `ruff check`,
+`ruff format --check`, and `ty check` must all pass with no errors. Do not bypass
 findings by weakening the configuration or adding blanket `# noqa` /
 `# ty: ignore` suppressions. A narrow `# ty: ignore[...]` is acceptable only
 when a third-party stub makes precision impossible, and it must be justified

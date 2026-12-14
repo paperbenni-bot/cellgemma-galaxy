@@ -9,6 +9,7 @@ Creates:
   tests/data/k562_cell0.h5ad   - sparse CSR (1 x 18,238), K562 cell 0
   test-data/                   - copies for Galaxy's <test> data resolver
 """
+
 from __future__ import annotations
 
 import argparse

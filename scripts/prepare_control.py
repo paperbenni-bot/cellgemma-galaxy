@@ -6,6 +6,7 @@ The output JSON is the hand-off between the ``cellgemma_prepare`` and
 gene order (from ``mean_delta_global.json``), which is also the order used by
 ``run_inference.py`` for Stage 2.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,9 +45,11 @@ def clean_gene(value: object) -> str:
 def load_decoder_genes(model_dir: Path, dataset: str) -> list[str]:
     path = model_dir / "decoders" / dataset / "mean_delta_global.json"
     if not path.is_file():
-        available = sorted(
-            p.name for p in (model_dir / "decoders").iterdir() if p.is_dir()
-        ) if (model_dir / "decoders").is_dir() else []
+        available = (
+            sorted(p.name for p in (model_dir / "decoders").iterdir() if p.is_dir())
+            if (model_dir / "decoders").is_dir()
+            else []
+        )
         fail(
             f"no ExpressionDecoder for dataset {dataset!r} under {path.parent}; "
             f"available: {', '.join(available) or 'none'}"
@@ -58,8 +61,7 @@ def load_decoder_genes(model_dir: Path, dataset: str) -> list[str]:
         fail(f"decoder gene list in {path} contains empty symbols")
     if len(set(genes)) != len(genes):
         fail(
-            f"decoder gene list in {path} contains duplicate symbols "
-            "after uppercasing"
+            f"decoder gene list in {path} contains duplicate symbols after uppercasing"
         )
     return genes
 
@@ -149,30 +151,39 @@ def main() -> None:
     )
     parser.add_argument("--input", required=True, type=Path, help="input .h5ad file")
     parser.add_argument(
-        "--dataset", required=True, choices=["tahoe", "k562"],
+        "--dataset",
+        required=True,
+        choices=["tahoe", "k562"],
         help="CellGemma ExpressionDecoder / dataset",
     )
     parser.add_argument(
-        "--cell-idx", required=True, type=int,
+        "--cell-idx",
+        required=True,
+        type=int,
         help="0-based row index into AnnData.obs / .X",
     )
     parser.add_argument(
-        "--gene-column", default="index",
+        "--gene-column",
+        default="index",
         help="AnnData.var column with gene symbols, or 'index' for var_names "
-             "(default: index)",
+        "(default: index)",
     )
-    parser.add_argument("--output", required=True, type=Path,
-                        help="output control_profile.json")
     parser.add_argument(
-        "--model-dir", type=Path,
+        "--output", required=True, type=Path, help="output control_profile.json"
+    )
+    parser.add_argument(
+        "--model-dir",
+        type=Path,
         default=Path(DEFAULT_MODEL_DIR),
         help="CellGemma weights directory containing decoders/ "
-             f"(default: {DEFAULT_MODEL_DIR})",
+        f"(default: {DEFAULT_MODEL_DIR})",
     )
     parser.add_argument(
-        "--min-match-fraction", type=float, default=0.8,
+        "--min-match-fraction",
+        type=float,
+        default=0.8,
         help="minimum fraction of decoder genes that must be present in the "
-             "AnnData gene list (default: 0.8; use 0 to allow anything)",
+        "AnnData gene list (default: 0.8; use 0 to allow anything)",
     )
     args = parser.parse_args()
 
@@ -208,9 +219,7 @@ def main() -> None:
         else:
             aggregated[gene] = float(value)
 
-    expression: NDArray[np.float64] = np.zeros(
-        len(decoder_genes), dtype=np.float64
-    )
+    expression: NDArray[np.float64] = np.zeros(len(decoder_genes), dtype=np.float64)
     for index, gene in enumerate(decoder_genes):
         expression[index] = aggregated.get(gene, 0.0)
 

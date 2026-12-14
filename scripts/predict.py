@@ -9,6 +9,7 @@ top-change logic) so the Galaxy path matches the API/CLI path.
 Local-only prototype: the model paths, Bifrost URL and Python package set are
 machine-specific.  See the repository README.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -153,9 +154,17 @@ def parse_stats(text: str, gene_to_idx: dict[str, int]) -> dict:
     }
 
 
-def call_bifrost(gateway: str, api_key: str, model: str, prompt: str,
-                 max_new_tokens: int, temperature: float, top_p: float,
-                 top_k: int, timeout: float) -> tuple[dict, float]:
+def call_bifrost(
+    gateway: str,
+    api_key: str,
+    model: str,
+    prompt: str,
+    max_new_tokens: int,
+    temperature: float,
+    top_p: float,
+    top_k: int,
+    timeout: float,
+) -> tuple[dict, float]:
     body = {
         "model": model,
         "prompt": prompt,
@@ -222,8 +231,12 @@ def main() -> None:
     parser.add_argument("--kind", required=True, choices=["drug", "knockdown"])
     parser.add_argument("--drug-name")
     parser.add_argument("--smiles")
-    parser.add_argument("--concentration", type=float, default=0.5,
-                        help="drug concentration in uM (default: 0.5)")
+    parser.add_argument(
+        "--concentration",
+        type=float,
+        default=0.5,
+        help="drug concentration in uM (default: 0.5)",
+    )
     parser.add_argument("--target-gene")
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--temperature", type=float, default=0.7)
@@ -243,17 +256,23 @@ def main() -> None:
         "--api-key", default=os.environ.get("BIFROST_API_KEY", DEFAULT_API_KEY)
     )
     parser.add_argument(
-        "--model-dir", type=Path,
+        "--model-dir",
+        type=Path,
         default=Path(os.environ.get("CELLGEMMA_DIR", DEFAULT_MODEL_DIR)),
         help=f"CellGemma weights directory (default: {DEFAULT_MODEL_DIR})",
     )
     parser.add_argument(
-        "--code-dir", type=Path,
+        "--code-dir",
+        type=Path,
         default=Path(os.environ.get("CELLGEMMA_CODE_DIR", DEFAULT_CODE_DIR)),
         help=f"directory containing run_inference.py (default: {DEFAULT_CODE_DIR})",
     )
-    parser.add_argument("--timeout", type=float, default=3600.0,
-                        help="Bifrost request timeout in seconds (default: 3600)")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=3600.0,
+        help="Bifrost request timeout in seconds (default: 3600)",
+    )
     args = parser.parse_args()
 
     if args.max_new_tokens < 1:
@@ -286,8 +305,9 @@ def main() -> None:
         details = {"target_gene": target}
 
     decoder, mean_deltas = ri.load_decoder(args.dataset)
-    mean_deltas = {clean_gene(gene): float(value)
-                   for gene, value in mean_deltas.items()}
+    mean_deltas = {
+        clean_gene(gene): float(value) for gene, value in mean_deltas.items()
+    }
     decoder_genes = list(mean_deltas)
     if len(decoder_genes) != len(set(decoder_genes)):
         fail("decoder gene list contains duplicates after uppercasing")
@@ -295,9 +315,7 @@ def main() -> None:
     # Reindex the profile to the decoder's canonical gene order.  The prepare
     # tool already does this, but accepting any order makes the tool easier to
     # use with hand-written profiles.
-    profile_map = dict(
-        zip(profile["genes"], profile["expression"], strict=True)
-    )
+    profile_map = dict(zip(profile["genes"], profile["expression"], strict=True))
     missing = [gene for gene in decoder_genes if gene not in profile_map]
     if missing:
         fail(
@@ -325,8 +343,14 @@ def main() -> None:
         flush=True,
     )
     bifrost_result, wall = call_bifrost(
-        args.gateway, args.api_key, args.model, wrapped_prompt,
-        args.max_new_tokens, args.temperature, args.top_p, args.top_k,
+        args.gateway,
+        args.api_key,
+        args.model,
+        wrapped_prompt,
+        args.max_new_tokens,
+        args.temperature,
+        args.top_p,
+        args.top_k,
         args.timeout,
     )
     try:
@@ -341,9 +365,7 @@ def main() -> None:
     _predicted_expr, lfc, up, down = ri.reconstruct_expression(
         text, decoder_genes, ctrl_expr, baseline, decoder
     )
-    up_top, down_top = ri.top_changes(
-        lfc, decoder_genes, ctrl_expr, n=args.top_n
-    )
+    up_top, down_top = ri.top_changes(lfc, decoder_genes, ctrl_expr, n=args.top_n)
     up_top, down_top = ranked(up_top), ranked(down_top)
     stats = parse_stats(text, {gene: i for i, gene in enumerate(decoder_genes)})
 
@@ -354,8 +376,7 @@ def main() -> None:
     write_tsv(args.top_genes_tsv, up_top, down_top)
 
     tokens_per_second = (
-        round(completion_tokens / wall, 3)
-        if completion_tokens and wall > 0 else None
+        round(completion_tokens / wall, 3) if completion_tokens and wall > 0 else None
     )
     result = {
         "schema_version": SCHEMA_VERSION,
@@ -396,9 +417,7 @@ def main() -> None:
         },
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
-    args.result_json.write_text(
-        json.dumps(result, indent=2) + "\n", encoding="utf-8"
-    )
+    args.result_json.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
     print(
         f"Bifrost wall={wall:.1f}s completion_tokens={completion_tokens} "
@@ -409,16 +428,16 @@ def main() -> None:
         flush=True,
     )
     print(
-        "Top up: " + ", ".join(
-            f"{item['gene']} ({item['log_fold_change']:+.3f})"
-            for item in up_top[:8]
+        "Top up: "
+        + ", ".join(
+            f"{item['gene']} ({item['log_fold_change']:+.3f})" for item in up_top[:8]
         ),
         flush=True,
     )
     print(
-        "Top down: " + ", ".join(
-            f"{item['gene']} ({item['log_fold_change']:+.3f})"
-            for item in down_top[:8]
+        "Top down: "
+        + ", ".join(
+            f"{item['gene']} ({item['log_fold_change']:+.3f})" for item in down_top[:8]
         ),
         flush=True,
     )

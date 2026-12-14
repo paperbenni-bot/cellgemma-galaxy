@@ -20,20 +20,26 @@ Run these before committing any Python change:
 ```bash
 uv sync
 uv run ruff check
-uv run ty check
-```
-
-Optional formatting check:
-
-```bash
 uv run ruff format --check
+uv run ty check
 ```
 
 The same commands run in CI (`.github/workflows/python-quality.yml`) with
 `uv sync --frozen`, so `uv.lock` must be committed whenever dependencies
 change.
 
-`make check` runs the sync, lint, and type-check sequence locally.
+`just check` runs the sync, lint, format-check, and type-check sequence
+locally. Other shortcuts:
+
+```bash
+just sync     # uv sync
+just lint     # uv run ruff check
+just type     # uv run ty check
+just format   # uv run ruff format --check
+just test     # live standalone integration suite
+```
+
+The recipes are defined in the repository root `justfile`.
 
 ## Configuration
 

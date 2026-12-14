@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Assertions for CellGemma Galaxy wrapper outputs (used by the test script)."""
+
 from __future__ import annotations
 
 import argparse
@@ -19,8 +20,15 @@ def fail(message: str) -> NoReturn:
 def check_profile(args) -> None:
     profile = json.loads(args.profile.read_text())
     required = {
-        "schema_version", "dataset", "cell_idx", "cell_id", "gene_names",
-        "expression", "n_genes", "gene_mapping", "expression_stats",
+        "schema_version",
+        "dataset",
+        "cell_idx",
+        "cell_id",
+        "gene_names",
+        "expression",
+        "n_genes",
+        "gene_mapping",
+        "expression_stats",
     }
     missing = required - set(profile)
     if missing:
@@ -70,9 +78,19 @@ def check_profile(args) -> None:
 def check_prediction(args) -> None:
     result = json.loads(args.prediction.read_text())
     required = {
-        "schema_version", "model", "dataset", "cell_idx", "perturbation",
-        "usage", "wall_seconds", "parsed_up_count", "parsed_down_count",
-        "top_up", "top_down", "parse_stats", "n_genes",
+        "schema_version",
+        "model",
+        "dataset",
+        "cell_idx",
+        "perturbation",
+        "usage",
+        "wall_seconds",
+        "parsed_up_count",
+        "parsed_down_count",
+        "top_up",
+        "top_down",
+        "parse_stats",
+        "n_genes",
     }
     missing = required - set(result)
     if missing:
@@ -159,7 +177,9 @@ def main() -> None:
     profile.add_argument("--cell-idx", type=int, required=True)
     profile.add_argument("--expected-genes", type=int, required=True)
     profile.add_argument(
-        "--controls", type=Path, required=True,
+        "--controls",
+        type=Path,
+        required=True,
         help="controls_sample.json for exact comparison",
     )
     profile.set_defaults(func=check_profile)

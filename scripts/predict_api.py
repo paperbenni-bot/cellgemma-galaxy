@@ -6,6 +6,7 @@ the API uses its built-in ``controls_sample.json`` cells.  It exists to verify
 the serving stack (Bifrost + Stage-2 API) from Galaxy without duplicating the
 full local decoder path.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -161,23 +162,21 @@ def main() -> None:
         "api_saved_to": response.get("saved_to"),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
-    args.result_json.write_text(
-        json.dumps(result, indent=2) + "\n", encoding="utf-8"
-    )
+    args.result_json.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(
         f"API wall={result['wall_seconds']}s client_wall={client_wall:.1f}s "
         f"parsed up={result['parsed_up_count']} down={result['parsed_down_count']}"
     )
     print(
-        "Top up: " + ", ".join(
-            f"{item['gene']} ({item['log_fold_change']:+.3f})"
-            for item in up[:8]
+        "Top up: "
+        + ", ".join(
+            f"{item['gene']} ({item['log_fold_change']:+.3f})" for item in up[:8]
         )
     )
     print(
-        "Top down: " + ", ".join(
-            f"{item['gene']} ({item['log_fold_change']:+.3f})"
-            for item in down[:8]
+        "Top down: "
+        + ", ".join(
+            f"{item['gene']} ({item['log_fold_change']:+.3f})" for item in down[:8]
         )
     )
     print(f"Wrote {args.result_json}, {args.top_genes_tsv}, {args.response_txt}")
